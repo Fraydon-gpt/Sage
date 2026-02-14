@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0D0B1A">
+  <title>Sage</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%237C4DFF'/><text y='.9em' x='50' text-anchor='middle' font-size='65'>🌿</text></svg>">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #root { height: 100%; width: 100%; overflow: hidden; }
+    body { background: #0D0B1A; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(179,136,255,0.3); border-radius: 4px; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes glow { 0%, 100% { box-shadow: 0 0 20px rgba(179,136,255,0.3), 0 8px 32px rgba(0,0,0,0.4); } 50% { box-shadow: 0 0 40px rgba(179,136,255,0.5), 0 8px 32px rgba(0,0,0,0.4); } }
+    @keyframes listeningPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,23,68,0.4); } 50% { box-shadow: 0 0 0 16px rgba(255,23,68,0); } }
+    @keyframes dotBounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-10px); opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useRef, useEffect } = React;
+
+    // ============ DATA ============
+    const CATEGORIES = [
+      { id: "ask", icon: "💬", label: "Ask a\nQuestion", color: "#00C853", glow: "rgba(0,200,83,0.35)", grad: "linear-gradient(135deg, #00C853, #00E676)", desc: "Got a question? Let's figure it out together!" },
+      { id: "write", icon: "✉️", label: "Write a\nMessage", color: "#2979FF", glow: "rgba(41,121,255,0.35)", grad: "linear-gradient(135deg, #2979FF, #448AFF)", desc: "Let's write the perfect email, text, or letter together." },
+      { id: "read", icon: "📖", label: "Read &\nSummarize", color: "#AA00FF", glow: "rgba(170,0,255,0.35)", grad: "linear-gradient(135deg, #AA00FF, #D500F9)", desc: "Show me any letter, document, or email and I'll break it down in plain language. Take a photo, paste text, or read it to me!" },
+      { id: "how", icon: "🛠️", label: "How Do\nI...?", color: "#FF6D00", glow: "rgba(255,109,0,0.35)", grad: "linear-gradient(135deg, #FF6D00, #FF9100)", desc: "Want to learn something new? I'll walk you through it step by step." },
+      { id: "scam", icon: "🛡️", label: "Scam\nChecker", color: "#FF1744", glow: "rgba(255,23,68,0.35)", grad: "linear-gradient(135deg, #FF1744, #FF5252)", desc: "Show me a suspicious message, email, or tell me about a phone call — I'll check if it's safe!" },
+    ];
+
+    const SAFETY_TIPS = [
+      "💡 Your bank will NEVER ask for your password by email or phone. If someone does — it's a scam!",
+      "💡 No real company will ever ask you to pay with gift cards. That's always a scam!",
+      "💡 If someone calls saying your grandchild is in trouble and needs money — hang up and call your grandchild directly.",
+      "💡 If you get a text about a package you didn't order — don't click the link! Just delete it.",
+      "💡 If an email says \"Act now or your account will be closed\" — that's a pressure trick scammers use.",
+      "💡 If someone you've never met online asks for money — no matter the reason — it's a scam.",
+      "💡 The IRS will NEVER call you demanding immediate payment. They always send letters by mail first.",
+      "💡 If a pop-up says your computer has a virus and gives a phone number — don't call it! It's a scam.",
+      "💡 Before clicking any link in an email, look carefully at the sender's email address. Scammers use similar but wrong addresses.",
+      "💡 If something sounds too good to be true — like winning a lottery you never entered — it's a scam!",
+      "💡 Never give out your Social Security number over the phone unless YOU made the call to a number you trust.",
+      "💡 If someone asks you to keep a transaction secret from your family — that's a huge red flag!",
+    ];
+
+    const SETUP_STEPS = [
+      { key: "name", question: "What's your name?", placeholder: "e.g. Betty, John, Maria...", icon: "👋" },
+      { key: "callme", question: "What should I call you?", placeholder: "e.g. Betty, Mom, Grandma, Mr. Smith...", icon: "🏷️" },
+      { key: "location", question: "Where do you live?", placeholder: "e.g. Tampa, Florida", icon: "📍" },
+      { key: "interests", question: "What do you enjoy doing?", placeholder: "e.g. gardening, cooking, reading...", icon: "❤️" },
+      { key: "family", question: "Tell me about your family (if you'd like!)", placeholder: "e.g. daughter Susan, grandson Tommy age 8...", icon: "👨‍👩‍👧‍👦" },
+    ];
+
+    // ============ THEME ============
+    const T = {
+      bg: "linear-gradient(160deg, #0D0B1A 0%, #1A1333 35%, #0F1B3D 70%, #0D0B1A 100%)",
+      cardBg: "rgba(255,255,255,0.06)",
+      glassBg: "rgba(255,255,255,0.08)",
+      glassBorder: "rgba(255,255,255,0.15)",
+      text1: "#F0ECF9", text2: "#A89CC8", textM: "#6B5F85",
+      accent: "#B388FF",
+      accentGrad: "linear-gradient(135deg, #7C4DFF, #B388FF, #EA80FC)",
+      accentGlow: "rgba(179,136,255,0.4)",
+      gold: "#FFD54F",
+      font: "'Segoe UI', system-ui, -apple-system, sans-serif",
+    };
+
+    // ============ STORAGE HELPERS (localStorage) ============
+    const store = {
+      get: (key) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch(e) { return null; } },
+      set: (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch(e) { return false; } },
+      del: (key) => { try { localStorage.removeItem(key); return true; } catch(e) { return false; } },
+    };
+
+    // ============ COMPONENTS ============
+    function TypingDots() {
+      return (
+        <div style={{ display: "flex", gap: 8, padding: "8px 0" }}>
+          {[0, 1, 2].map(i => (
+            <div key={i} style={{ width: 12, height: 12, borderRadius: "50%", background: T.accentGrad, animation: `dotBounce 1.2s ease-in-out ${i * 0.15}s infinite` }} />
+          ))}
+        </div>
+      );
+    }
+
+    function GlassCard({ children, style = {}, delay = 0 }) {
+      return (
+        <div style={{ background: T.glassBg, backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", border: `1px solid ${T.glassBorder}`, borderRadius: 24, animation: `fadeInUp 0.5s ease ${delay}s both`, ...style }}>
+          {children}
+        </div>
+      );
+    }
+
+    function Btn3D({ children, onClick, glow, gradient, style = {}, disabled = false }) {
+      const bg = gradient || T.accentGrad;
+      const sh = glow || T.accentGlow;
+      return (
+        <button onClick={disabled ? undefined : onClick} style={{
+          background: disabled ? "rgba(255,255,255,0.08)" : bg, border: "none", borderRadius: 20, padding: "18px 28px",
+          color: disabled ? "#666" : "#fff", fontSize: 18, fontWeight: 700, fontFamily: T.font, cursor: disabled ? "default" : "pointer",
+          boxShadow: disabled ? "none" : `0 6px 24px ${sh}, 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.2)`,
+          transition: "all 0.2s", ...style,
+        }}
+        onMouseDown={e => { if (!disabled) e.currentTarget.style.transform = "translateY(1px)"; }}
+        onMouseUp={e => { if (!disabled) e.currentTarget.style.transform = "translateY(-2px)"; }}
+        onMouseEnter={e => { if (!disabled) { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = `0 10px 36px ${sh}, 0 4px 12px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.25)`; }}}
+        onMouseLeave={e => { if (!disabled) { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = `0 6px 24px ${sh}, 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.2)`; }}}
+        >{children}</button>
+      );
+    }
+
+    function getGreeting(name) {
+      const h = new Date().getHours();
+      const n = name || "friend";
+      if (h < 12) return `Good morning, ${n}! ☀️`;
+      if (h < 17) return `Good afternoon, ${n}! 🌤️`;
+      return `Good evening, ${n}! 🌙`;
+    }
+
+    // ============ MAIN APP ============
+    function Sage() {
+      const [screen, setScreen] = useState("loading");
+      const [profile, setProfile] = useState(null);
+      const [setupStep, setSetupStep] = useState(0);
+      const [setupAnswers, setSetupAnswers] = useState({});
+      const [setupInput, setSetupInput] = useState("");
+      const [messages, setMessages] = useState([]);
+      const [inputText, setInputText] = useState("");
+      const [isListening, setIsListening] = useState(false);
+      const [isLoading, setIsLoading] = useState(false);
+      const [selectedCat, setSelectedCat] = useState(null);
+      const [fontSize, setFontSize] = useState(22);
+      const [showProfile, setShowProfile] = useState(false);
+      const [editField, setEditField] = useState(null);
+      const [editValue, setEditValue] = useState("");
+      const [learnedFacts, setLearnedFacts] = useState([]);
+      const endRef = useRef(null);
+      const recRef = useRef(null);
+      const camRef = useRef(null);
+
+      useEffect(() => {
+        const p = store.get("sage-profile");
+        const f = store.get("sage-facts") || [];
+        if (p) { setProfile(p); setScreen("home"); } else { setScreen("welcome"); }
+        setLearnedFacts(f);
+      }, []);
+
+      const saveProfile = (data) => { store.set("sage-profile", data); setProfile(data); };
+      const saveFacts = (facts) => { store.set("sage-facts", facts); setLearnedFacts(facts); };
+
+      useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, isLoading]);
+
+      // ---- VOICE ----
+      const startListening = () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { alert("Voice input isn't supported in this browser. Please try Google Chrome."); return; }
+        const r = new SR(); r.continuous = false; r.interimResults = true; r.lang = "en-US";
+        r.onresult = (e) => { let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; if (screen === "setup") setSetupInput(t); else setInputText(t); };
+        r.onend = () => setIsListening(false);
+        r.onerror = () => setIsListening(false);
+        recRef.current = r; r.start(); setIsListening(true);
+      };
+      const stopListening = () => { recRef.current?.stop(); setIsListening(false); };
+
+      // ---- SETUP ----
+      const handleSetupNext = () => {
+        const val = setupInput.trim();
+        if (!val && setupStep < 4) return;
+        const step = SETUP_STEPS[setupStep];
+        const ans = { ...setupAnswers, [step.key]: val };
+        setSetupAnswers(ans); setSetupInput("");
+        if (setupStep < SETUP_STEPS.length - 1) { setSetupStep(setupStep + 1); }
+        else { const p = { name: ans.name||"", callme: ans.callme||ans.name||"", location: ans.location||"", interests: ans.interests||"", family: ans.family||"", createdAt: new Date().toISOString() }; saveProfile(p); setScreen("home"); }
+      };
+      const handleSetupSkip = () => {
+        const step = SETUP_STEPS[setupStep];
+        const ans = { ...setupAnswers, [step.key]: "" };
+        setSetupAnswers(ans); setSetupInput("");
+        if (setupStep < SETUP_STEPS.length - 1) { setSetupStep(setupStep + 1); }
+        else { const p = { name: ans.name||"Friend", callme: ans.callme||ans.name||"Friend", location: ans.location||"", interests: ans.interests||"", family: ans.family||"", createdAt: new Date().toISOString() }; saveProfile(p); setScreen("home"); }
+      };
+
+      // ---- SYSTEM PROMPTS ----
+      const getSystemPrompt = (cat) => {
+        const pi = profile ? `\nIMPORTANT - You know this about the person:\n- Name: ${profile.callme||profile.name||"unknown"}\n- Location: ${profile.location||"unknown"}\n- Interests: ${profile.interests||"unknown"}\n- Family: ${profile.family||"unknown"}\n${learnedFacts.length > 0 ? `- Other facts: ${learnedFacts.join(", ")}` : ""}\nUse their name naturally. Be warm and personal.\nIf you learn new personal details, add at the END: [LEARNED: brief fact]\n` : "";
+        const base = `You are Sage — a friendly, patient AI companion for people who may not be tech-savvy. Use simple, clear language. Avoid jargon. Be warm and encouraging. Keep answers concise. You are empowering, never patronizing. ${pi}`;
+        const map = {
+          ask: `${base} Answer the user's general question clearly and simply.`,
+          write: `${base} Help write a message, email, or letter. Ask who it's for and what to say if not specified. Write warmly and naturally.`,
+          read: `${base} The user will share text from a document. Summarize in plain language. Translate ALL jargon. Highlight: What is this about? What to DO? Any deadlines? Any costs? Be reassuring.\n\nSCAM AUTO-SCAN: After summarizing, ALWAYS check for scam signs. If found, add:\n⚠️🔴 SCAM ALERT 🔴⚠️\n[Explain why]\nWhat you should do:\n❌ Do NOT [action to avoid]\n✅ [safe action]\nIf legitimate: "✅ This looks like a real document."`,
+          how: `${base} Give step-by-step help. Break into small, numbered steps. One simple action per step. Be encouraging.`,
+          scam: `${base} You are a SCAM DETECTION EXPERT. Analyze for ALL scam signs. Give clear verdict: 🔴 LIKELY A SCAM, 🟡 BE CAREFUL, or 🟢 LOOKS SAFE. Explain WHY simply. List red flags. Tell them exactly what to do.\nFormat verdict prominently:\n🔴🔴🔴\n⚠️ SCAM ALERT ⚠️\nThis is [verdict]!\n🔴🔴🔴`,
+        };
+        return map[cat] || base;
+      };
+
+      // ---- SEND MESSAGE (calls our server proxy) ----
+      const sendMessage = async () => {
+        const text = inputText.trim();
+        if (!text || isLoading) return;
+        const newMsgs = [...messages, { role: "user", content: text }];
+        setMessages(newMsgs); setInputText(""); setIsLoading(true);
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, system: getSystemPrompt(selectedCat), messages: newMsgs.map(m => ({ role: m.role, content: m.content })) }),
+          });
+          const data = await res.json();
+          let reply = data.content?.map(b => b.text || "").join("") || data.error || "I'm sorry, I had trouble understanding. Could you try again?";
+          const lm = reply.match(/\[LEARNED:\s*(.+?)\]/g);
+          if (lm) {
+            const nf = [...learnedFacts];
+            lm.forEach(m => { const f = m.replace(/\[LEARNED:\s*/, "").replace(/\]$/, "").trim(); if (f && !nf.includes(f)) nf.push(f); });
+            if (nf.length > learnedFacts.length) saveFacts(nf.slice(-50));
+            reply = reply.replace(/\n?\[LEARNED:\s*.+?\]/g, "").trim();
+          }
+          setMessages([...newMsgs, { role: "assistant", content: reply }]);
+        } catch (err) { setMessages([...newMsgs, { role: "assistant", content: "I'm sorry, something went wrong. Please check your internet connection and try again." }]); }
+        setIsLoading(false);
+      };
+
+      const handleKeyDown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+
+      // ---- CAMERA ----
+      const handlePhotoCapture = (e) => {
+        const file = e.target.files?.[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => { const b64 = ev.target.result.split(",")[1]; sendImageMessage(b64, file.type || "image/jpeg"); };
+        reader.readAsDataURL(file); e.target.value = "";
+      };
+
+      const sendImageMessage = async (b64, mediaType) => {
+        const newMsgs = [...messages, { role: "user", content: "📸 [Photo of a document]" }];
+        setMessages(newMsgs); setIsLoading(true);
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1500, system: getSystemPrompt(selectedCat),
+              messages: [{ role: "user", content: [
+                { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } },
+                { type: "text", text: "Please read all the text in this image and explain/summarize it in very simple, plain language. If medical or official, translate all jargon. Tell me what this is about, what I need to do, and highlight important dates or costs." },
+              ]}],
+            }),
+          });
+          const data = await res.json();
+          let reply = data.content?.map(b => b.text || "").join("") || "I'm sorry, I had trouble reading that image. Could you try again with better lighting?";
+          const lm = reply.match(/\[LEARNED:\s*(.+?)\]/g);
+          if (lm) {
+            const nf = [...learnedFacts];
+            lm.forEach(m => { const f = m.replace(/\[LEARNED:\s*/, "").replace(/\]$/, "").trim(); if (f && !nf.includes(f)) nf.push(f); });
+            if (nf.length > learnedFacts.length) saveFacts(nf.slice(-50));
+            reply = reply.replace(/\n?\[LEARNED:\s*.+?\]/g, "").trim();
+          }
+          setMessages([...newMsgs, { role: "assistant", content: reply }]);
+        } catch (err) { setMessages([...newMsgs, { role: "assistant", content: "I'm sorry, something went wrong reading that photo. Please try again." }]); }
+        setIsLoading(false);
+      };
+
+      const handlePaste = async () => {
+        try { const text = await navigator.clipboard.readText(); if (text?.trim()) setInputText(text.trim()); else alert("Nothing to paste! Copy some text first."); }
+        catch (err) { alert("To paste: copy text from an email or website, then tap this button again."); }
+      };
+
+      const startChat = (cat) => {
+        const g = profile?.callme ? `Hi ${profile.callme}! ${cat.desc}` : cat.desc;
+        setSelectedCat(cat.id); setMessages([{ role: "assistant", content: g + "\n\nJust speak or type — I'm ready! 😊" }]); setScreen("chat");
+      };
+
+      const goHome = () => { setScreen("home"); setMessages([]); setInputText(""); setSelectedCat(null); setShowProfile(false); };
+
+      const handleEditSave = (key) => { const u = { ...profile, [key]: editValue }; saveProfile(u); setEditField(null); setEditValue(""); };
+      const handleReset = () => { store.del("sage-profile"); store.del("sage-facts"); setProfile(null); setLearnedFacts([]); setSetupStep(0); setSetupAnswers({}); setScreen("welcome"); setShowProfile(false); };
+
+      const catObj = CATEGORIES.find(c => c.id === selectedCat);
+      const themeColor = catObj?.color || "#B388FF";
+      const themeGlow = catObj?.glow || T.accentGlow;
+      const themeGrad = catObj?.grad || T.accentGrad;
+
+      // =============================================
+      // LOADING
+      // =============================================
+      if (screen === "loading") {
+        return (
+          <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: T.bg, fontFamily: T.font }}>
+            <div style={{ textAlign: "center", animation: "fadeIn 0.5s ease" }}>
+              <div style={{ width: 90, height: 90, borderRadius: "50%", background: T.accentGrad, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px", animation: "glow 2s ease-in-out infinite" }}>
+                <span style={{ fontSize: 44 }}>🌿</span>
+              </div>
+              <p style={{ fontSize: 20, color: T.text2, fontWeight: 500 }}>Starting Sage...</p>
+            </div>
+          </div>
+        );
+      }
+
+      // =============================================
+      // WELCOME + SETUP
+      // =============================================
+      if (screen === "welcome" || screen === "setup") {
+        const isW = screen === "welcome";
+        const step = SETUP_STEPS[setupStep];
+        return (
+          <div style={{ minHeight: "100vh", background: T.bg, fontFamily: T.font, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "20px 16px" }}>
+            {isW ? (
+              <div style={{ textAlign: "center", maxWidth: 420, animation: "fadeInUp 0.6s ease" }}>
+                <div style={{ width: 110, height: 110, borderRadius: "50%", background: T.accentGrad, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 28px", boxShadow: `0 0 60px ${T.accentGlow}, 0 12px 40px rgba(0,0,0,0.5)`, animation: "float 3s ease-in-out infinite" }}>
+                  <span style={{ fontSize: 56 }}>🌿</span>
+                </div>
+                <h1 style={{ fontSize: 38, fontWeight: 800, color: T.text1, margin: "0 0 12px" }}>Meet Sage</h1>
+                <p style={{ fontSize: 22, color: T.text2, lineHeight: 1.5, margin: "0 0 8px" }}>
+                  I'm <span style={{ background: T.accentGrad, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", fontWeight: 700 }}>Sage</span> — your smart companion for everyday life.
+                </p>
+                <p style={{ fontSize: 18, color: T.textM, lineHeight: 1.5, margin: "0 0 40px" }}>Let's take a minute to get to know each other! 🤝</p>
+                <Btn3D onClick={() => setScreen("setup")} style={{ padding: "22px 52px", fontSize: 22, borderRadius: 24 }}>Let's Get Started! →</Btn3D>
+              </div>
+            ) : (
+              <div style={{ width: "100%", maxWidth: 420, animation: "fadeInUp 0.4s ease" }}>
+                <div style={{ display: "flex", justifyContent: "center", gap: 10, marginBottom: 32 }}>
+                  {SETUP_STEPS.map((_, i) => (
+                    <div key={i} style={{ width: i === setupStep ? 36 : 12, height: 12, borderRadius: 6, background: i <= setupStep ? T.accentGrad : "rgba(255,255,255,0.1)", transition: "all 0.3s", boxShadow: i === setupStep ? `0 0 12px ${T.accentGlow}` : "none" }} />
+                  ))}
+                </div>
+                <GlassCard style={{ padding: "36px 28px", textAlign: "center" }}>
+                  <div style={{ fontSize: 56, marginBottom: 16 }}>{step.icon}</div>
+                  <h2 style={{ fontSize: 26, fontWeight: 700, color: T.text1, margin: "0 0 8px" }}>{step.question}</h2>
+                  <p style={{ fontSize: 15, color: T.textM, margin: "0 0 24px" }}>{setupStep >= 4 ? "This is optional — skip if you'd like!" : ""}</p>
+                  <button onClick={isListening ? stopListening : startListening} style={{ width: "100%", padding: "16px", borderRadius: 18, border: isListening ? "2px solid #FF1744" : `2px solid rgba(179,136,255,0.4)`, background: isListening ? "rgba(255,23,68,0.15)" : "rgba(179,136,255,0.1)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 14, animation: isListening ? "listeningPulse 1.5s ease-in-out infinite" : "none" }}>
+                    <span style={{ fontSize: 26 }}>{isListening ? "🔴" : "🎤"}</span>
+                    <span style={{ fontSize: 18, fontWeight: 700, color: isListening ? "#FF1744" : T.accent }}>{isListening ? "Listening... Tap to Stop" : "Tap to Speak"}</span>
+                  </button>
+                  <input value={setupInput} onChange={(e) => setSetupInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleSetupNext(); }} placeholder={step.placeholder} style={{ width: "100%", fontSize: 20, padding: "16px 18px", borderRadius: 16, border: `2px solid rgba(179,136,255,0.3)`, outline: "none", fontFamily: "inherit", boxSizing: "border-box", marginBottom: 18, background: "rgba(255,255,255,0.05)", color: T.text1 }} onFocus={e => e.target.style.borderColor = T.accent} onBlur={e => e.target.style.borderColor = "rgba(179,136,255,0.3)"} />
+                  <div style={{ display: "flex", gap: 12 }}>
+                    <button onClick={handleSetupSkip} style={{ flex: 1, padding: "16px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", fontSize: 18, fontWeight: 600, color: T.textM, cursor: "pointer", fontFamily: T.font }}>Skip</button>
+                    <Btn3D onClick={handleSetupNext} disabled={!setupInput.trim()} style={{ flex: 2, padding: "16px", borderRadius: 16, fontSize: 18 }}>
+                      {setupStep === SETUP_STEPS.length - 1 ? "Finish! ✨" : "Next →"}
+                    </Btn3D>
+                  </div>
+                </GlassCard>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // =============================================
+      // PROFILE
+      // =============================================
+      if (showProfile) {
+        const fields = [
+          { key: "name", label: "Full Name", icon: "👤" }, { key: "callme", label: "Call Me", icon: "🏷️" },
+          { key: "location", label: "Where I Live", icon: "📍" }, { key: "interests", label: "My Interests", icon: "❤️" },
+          { key: "family", label: "My Family", icon: "👨‍👩‍👧‍👦" },
+        ];
+        return (
+          <div style={{ minHeight: "100vh", background: T.bg, fontFamily: T.font, padding: "0 16px", overflowY: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, paddingTop: 24, paddingBottom: 20 }}>
+              <button onClick={() => { setShowProfile(false); setEditField(null); }} style={{ width: 52, height: 52, borderRadius: 16, background: T.accentGrad, border: "none", color: "#fff", fontSize: 24, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, boxShadow: `0 4px 16px ${T.accentGlow}` }}>←</button>
+              <h1 style={{ fontSize: 28, fontWeight: 700, color: T.text1, margin: 0 }}>📋 My Info</h1>
+            </div>
+            <p style={{ fontSize: 17, color: T.text2, marginTop: 0, marginBottom: 20, lineHeight: 1.4 }}>This is what I remember about you. You can change anything anytime!</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 420 }}>
+              {fields.map((f, idx) => (
+                <GlassCard key={f.key} style={{ padding: "18px 20px" }} delay={idx * 0.08}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ fontSize: 16, fontWeight: 600, color: T.textM }}>{f.icon} {f.label}</span>
+                    <button onClick={() => { setEditField(f.key); setEditValue(profile?.[f.key] || ""); }} style={{ background: "rgba(179,136,255,0.15)", border: "none", borderRadius: 10, padding: "6px 14px", fontSize: 15, color: T.accent, fontWeight: 600, cursor: "pointer" }}>Edit ✏️</button>
+                  </div>
+                  {editField === f.key ? (
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <input value={editValue} onChange={e => setEditValue(e.target.value)} style={{ flex: 1, fontSize: 18, padding: "10px 14px", borderRadius: 12, border: `2px solid ${T.accent}`, outline: "none", fontFamily: "inherit", background: "rgba(255,255,255,0.05)", color: T.text1 }} autoFocus />
+                      <Btn3D onClick={() => handleEditSave(f.key)} style={{ padding: "10px 18px", fontSize: 16, borderRadius: 12 }}>Save</Btn3D>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 20, color: T.text1, margin: 0, fontWeight: 500 }}>{profile?.[f.key] || "(not set)"}</p>
+                  )}
+                </GlassCard>
+              ))}
+            </div>
+            {learnedFacts.length > 0 && (
+              <div style={{ marginTop: 24, maxWidth: 420 }}>
+                <h3 style={{ fontSize: 20, color: T.text2, marginBottom: 12 }}>🧠 Things I've Learned About You</h3>
+                <GlassCard style={{ padding: "16px 20px" }}>
+                  {learnedFacts.map((fact, i) => <p key={i} style={{ fontSize: 17, color: T.text2, margin: "6px 0", lineHeight: 1.4 }}>• {fact}</p>)}
+                </GlassCard>
+              </div>
+            )}
+            <div style={{ marginTop: 24, maxWidth: 420, background: "rgba(0,200,83,0.1)", border: "1px solid rgba(0,200,83,0.2)", borderRadius: 16, padding: "14px 18px", marginBottom: 16 }}>
+              <p style={{ fontSize: 15, color: "#69F0AE", margin: 0, lineHeight: 1.4 }}>🔒 <strong>Your privacy:</strong> All info is stored only on your device. Never shared.</p>
+            </div>
+            <button onClick={handleReset} style={{ marginTop: 8, marginBottom: 40, background: "rgba(255,23,68,0.1)", border: "1px solid rgba(255,23,68,0.3)", borderRadius: 16, padding: "14px 24px", fontSize: 17, color: "#FF5252", fontWeight: 600, cursor: "pointer", maxWidth: 420, width: "100%", fontFamily: T.font }}>🗑️ Erase All My Info & Start Over</button>
+          </div>
+        );
+      }
+
+      // =============================================
+      // HOME SCREEN
+      // =============================================
+      if (screen === "home") {
+        return (
+          <div style={{ minHeight: "100vh", background: T.bg, fontFamily: T.font, display: "flex", flexDirection: "column", alignItems: "center", padding: "0 16px", position: "relative", overflow: "auto" }}>
+            <div style={{ position: "absolute", top: -80, right: -80, width: 250, height: 250, borderRadius: "50%", background: "radial-gradient(circle, rgba(124,77,255,0.12) 0%, transparent 70%)", pointerEvents: "none" }} />
+            <div style={{ position: "absolute", bottom: -60, left: -60, width: 200, height: 200, borderRadius: "50%", background: "radial-gradient(circle, rgba(0,200,83,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
+
+            <div style={{ textAlign: "center", paddingTop: 36, paddingBottom: 8, zIndex: 1, animation: "fadeInUp 0.5s ease" }}>
+              <div style={{ width: 80, height: 80, borderRadius: "50%", background: T.accentGrad, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px", boxShadow: `0 0 50px ${T.accentGlow}, 0 10px 30px rgba(0,0,0,0.4)`, animation: "float 4s ease-in-out infinite" }}>
+                <span style={{ fontSize: 40 }}>🌿</span>
+              </div>
+              <h1 style={{ fontSize: 28, fontWeight: 800, color: T.text1, margin: "0 0 4px", lineHeight: 1.2 }}>{getGreeting(profile?.callme)}</h1>
+              <p style={{ fontSize: 18, color: T.text2, marginTop: 8, fontWeight: 400 }}>What would you like to do today?</p>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, width: "100%", maxWidth: 420, padding: "16px 0 14px", zIndex: 1 }}>
+              {CATEGORIES.filter(c => c.id !== "scam").map((cat, idx) => (
+                <button key={cat.id} onClick={() => startChat(cat)} style={{
+                  background: T.glassBg, border: `1px solid ${T.glassBorder}`, borderRadius: 24, padding: "26px 12px",
+                  cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
+                  backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+                  boxShadow: "0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.08)",
+                  transition: "all 0.25s ease", animation: `fadeInUp 0.5s ease ${0.1 + idx * 0.08}s both`,
+                }}
+                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = `0 12px 40px rgba(0,0,0,0.4), 0 0 30px ${cat.glow}`; e.currentTarget.style.borderColor = cat.color; }}
+                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.08)"; e.currentTarget.style.borderColor = T.glassBorder; }}
+                >
+                  <div style={{ width: 60, height: 60, borderRadius: 18, background: cat.grad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, boxShadow: `0 4px 20px ${cat.glow}, inset 0 1px 0 rgba(255,255,255,0.2)` }}>{cat.icon}</div>
+                  <span style={{ fontSize: 17, fontWeight: 700, color: T.text1, textAlign: "center", lineHeight: 1.25, whiteSpace: "pre-line" }}>{cat.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const sc = CATEGORIES.find(c => c.id === "scam");
+              return (
+                <button onClick={() => startChat(sc)} style={{
+                  width: "100%", maxWidth: 420, background: "rgba(255,23,68,0.12)", border: "1px solid rgba(255,23,68,0.35)",
+                  borderRadius: 24, padding: "20px 20px", cursor: "pointer", display: "flex", alignItems: "center", gap: 16,
+                  backdropFilter: "blur(16px)", boxShadow: "0 8px 32px rgba(0,0,0,0.3)", transition: "all 0.25s ease",
+                  marginBottom: 14, zIndex: 1, animation: "fadeInUp 0.5s ease 0.45s both",
+                }}
+                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-3px)"; e.currentTarget.style.boxShadow = `0 12px 40px rgba(0,0,0,0.4), 0 0 30px ${sc.glow}`; }}
+                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 8px 32px rgba(0,0,0,0.3)"; }}
+                >
+                  <div style={{ width: 60, height: 60, borderRadius: 18, background: sc.grad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, flexShrink: 0, boxShadow: `0 4px 20px ${sc.glow}` }}>🛡️</div>
+                  <div style={{ textAlign: "left" }}>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: "#FF5252" }}>Scam Checker</div>
+                    <div style={{ fontSize: 15, color: T.textM, marginTop: 4 }}>Check a suspicious message, email, or phone call</div>
+                  </div>
+                </button>
+              );
+            })()}
+
+            <GlassCard style={{ width: "100%", maxWidth: 420, padding: "14px 18px", marginBottom: 14, border: "1px solid rgba(255,213,79,0.25)", background: "rgba(255,213,79,0.08)", zIndex: 1 }} delay={0.55}>
+              <p style={{ fontSize: 16, color: T.gold, margin: 0, lineHeight: 1.5, fontWeight: 500 }}>
+                {SAFETY_TIPS[Math.floor(Date.now() / 86400000) % SAFETY_TIPS.length]}
+              </p>
+            </GlassCard>
+
+            <div style={{ display: "flex", gap: 12, width: "100%", maxWidth: 420, marginBottom: 12, zIndex: 1, animation: "fadeInUp 0.5s ease 0.6s both" }}>
+              <button onClick={() => setShowProfile(true)} style={{ flex: 1, background: T.glassBg, borderRadius: 18, padding: "14px", border: `1px solid ${T.glassBorder}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, transition: "all 0.2s" }}
+              onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = T.glassBg; }}>
+                <span style={{ fontSize: 22 }}>📋</span>
+                <span style={{ fontSize: 17, fontWeight: 600, color: T.text2 }}>My Info</span>
+              </button>
+              <div style={{ flex: 1, background: T.glassBg, borderRadius: 18, padding: "10px 14px", border: `1px solid ${T.glassBorder}`, display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
+                <button onClick={() => setFontSize(f => Math.max(16, f - 2))} style={{ width: 40, height: 40, borderRadius: 12, border: `1px solid ${T.glassBorder}`, background: "rgba(255,255,255,0.05)", fontSize: 18, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: T.text2 }}>A-</button>
+                <span style={{ fontSize: 14, fontWeight: 600, color: T.textM }}>Size</span>
+                <button onClick={() => setFontSize(f => Math.min(32, f + 2))} style={{ width: 40, height: 40, borderRadius: 12, border: `1px solid ${T.glassBorder}`, background: "rgba(255,255,255,0.05)", fontSize: 18, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: T.text2 }}>A+</button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 32, marginTop: 4, zIndex: 1 }}>
+              <span style={{ fontSize: 14 }}>🔒</span>
+              <span style={{ fontSize: 14, color: T.textM }}>Your info stays on your device</span>
+            </div>
+          </div>
+        );
+      }
+
+      // =============================================
+      // CHAT SCREEN
+      // =============================================
+      return (
+        <div style={{ height: "100vh", display: "flex", flexDirection: "column", background: T.bg, fontFamily: T.font }}>
+          <div style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", padding: "14px 14px", display: "flex", alignItems: "center", gap: 12, borderBottom: `1px solid ${T.glassBorder}`, flexShrink: 0 }}>
+            <button onClick={goHome} style={{ width: 48, height: 48, borderRadius: 16, background: themeGrad, border: "none", color: "#fff", fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, boxShadow: `0 4px 16px ${themeGlow}` }}>←</button>
+            <div style={{ flex: 1, color: T.text1, fontSize: 20, fontWeight: 700 }}>{catObj?.icon} {catObj?.label.replace("\n", " ")}</div>
+          </div>
+
+          <div style={{ flex: 1, overflowY: "auto", padding: "18px 12px", display: "flex", flexDirection: "column", gap: 14 }}>
+            {messages.map((msg, i) => (
+              <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: msg.role === "user" ? "flex-end" : "flex-start", animation: "fadeInUp 0.3s ease" }}>
+                <div style={{
+                  maxWidth: "88%",
+                  background: msg.role === "user" ? themeGrad : T.glassBg,
+                  color: msg.role === "user" ? "#fff" : T.text1,
+                  borderRadius: msg.role === "user" ? "22px 22px 6px 22px" : "22px 22px 22px 6px",
+                  padding: "16px 20px", fontSize, lineHeight: 1.55,
+                  boxShadow: msg.role === "user" ? `0 4px 20px ${themeGlow}` : `0 4px 16px rgba(0,0,0,0.3)`,
+                  whiteSpace: "pre-wrap", wordBreak: "break-word",
+                  border: msg.role === "user" ? "none" : `1px solid ${T.glassBorder}`,
+                  backdropFilter: msg.role === "user" ? "none" : "blur(16px)",
+                }}>
+                  {msg.content}
+                </div>
+                {msg.role === "assistant" && i > 0 && (
+                  <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                    {[
+                      { icon: "📧", label: "Email", color: "#2979FF", action: () => { window.open(`mailto:?subject=${encodeURIComponent("Message from Sage")}&body=${encodeURIComponent(msg.content)}`, "_blank"); }},
+                      { icon: "💬", label: "Text", color: "#00C853", action: () => { window.open(`sms:?body=${encodeURIComponent(msg.content)}`, "_blank"); }},
+                      { icon: "📋", label: "Copy", color: "#AA00FF", action: (e) => { navigator.clipboard?.writeText(msg.content); const lbl = e.currentTarget.querySelector('.lbl'); if (lbl) { lbl.textContent = "Copied! ✅"; setTimeout(() => { lbl.textContent = "Copy"; }, 2000); }}},
+                    ].map(b => (
+                      <button key={b.label} onClick={b.action} style={{
+                        display: "flex", alignItems: "center", gap: 6,
+                        background: "rgba(255,255,255,0.06)", border: `1px solid ${b.color}55`,
+                        borderRadius: 14, padding: "10px 16px", fontSize: 15, fontWeight: 700, color: b.color,
+                        cursor: "pointer", transition: "all 0.2s", boxShadow: "0 3px 12px rgba(0,0,0,0.2)",
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.background = `${b.color}22`; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+                      >
+                        <span style={{ fontSize: 18 }}>{b.icon}</span> <span className="lbl">{b.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            {isLoading && (
+              <div style={{ display: "flex", justifyContent: "flex-start" }}>
+                <GlassCard style={{ padding: "16px 24px" }} delay={0}><TypingDots /></GlassCard>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          <div style={{ padding: "10px 12px 18px", background: "rgba(255,255,255,0.03)", borderTop: `1px solid ${T.glassBorder}`, flexShrink: 0, backdropFilter: "blur(20px)" }}>
+            {(selectedCat === "read" || selectedCat === "scam") && (
+              <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+                <input ref={camRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoCapture} style={{ display: "none" }} />
+                {[
+                  { icon: "📸", label: "Take a Photo", sub: selectedCat === "scam" ? "Photograph suspicious text" : "Point at a letter", color: "#AA00FF", action: () => camRef.current?.click() },
+                  { icon: "📋", label: "Paste Text", sub: selectedCat === "scam" ? "Paste suspicious email" : "From an email or website", color: "#2979FF", action: handlePaste },
+                ].map(b => (
+                  <button key={b.label} onClick={b.action} style={{
+                    flex: 1, padding: "16px 12px", borderRadius: 18, border: `1px solid ${b.color}44`, background: `${b.color}12`,
+                    cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+                    transition: "all 0.2s", boxShadow: "0 4px 16px rgba(0,0,0,0.2)",
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; }}
+                  >
+                    <span style={{ fontSize: 30 }}>{b.icon}</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: b.color, textAlign: "center" }}>{b.label}</span>
+                    <span style={{ fontSize: 12, color: T.textM, textAlign: "center" }}>{b.sub}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button onClick={isListening ? stopListening : startListening} style={{
+              width: "100%", padding: "16px", borderRadius: 18,
+              border: isListening ? "2px solid #FF1744" : `2px solid ${themeColor}55`,
+              background: isListening ? "rgba(255,23,68,0.15)" : `${themeColor}12`,
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+              marginBottom: 10, animation: isListening ? "listeningPulse 1.5s ease-in-out infinite" : "none",
+            }}>
+              <span style={{ fontSize: 26 }}>{isListening ? "🔴" : "🎤"}</span>
+              <span style={{ fontSize: 19, fontWeight: 700, color: isListening ? "#FF1744" : themeColor }}>{isListening ? "Listening... Tap to Stop" : "Tap to Speak"}</span>
+            </button>
+
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+              <textarea value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={handleKeyDown} placeholder="Or type here..." rows={2} style={{
+                flex: 1, fontSize: fontSize - 2, padding: "12px 16px", borderRadius: 16,
+                border: "2px solid rgba(255,255,255,0.1)", resize: "none", outline: "none",
+                fontFamily: "inherit", lineHeight: 1.4, background: "rgba(255,255,255,0.05)", color: T.text1,
+              }} onFocus={e => e.target.style.borderColor = themeColor} onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.1)"} />
+              <Btn3D onClick={sendMessage} disabled={!inputText.trim() || isLoading} gradient={themeGrad} glow={themeGlow} style={{ width: 60, height: 60, borderRadius: 18, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>➤</Btn3D>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============ MOUNT ============
+    ReactDOM.render(<Sage />, document.getElementById("root"));
+
+    // ============ PWA SERVICE WORKER ============
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
